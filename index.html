@@ -1,0 +1,330 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Kifende Management Pro 2026</title>
+    
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/9.22.1/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/9.22.1/firebase-database-compat.js"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;600&display=swap" rel="stylesheet">
+
+    <style>
+        :root { --primary: #1a2a6c; --accent: #27ae60; --danger: #e74c3c; --gold: #f1c40f; --admin: #8e44ad; }
+        body { font-family: 'Poppins', sans-serif; background: #f0f2f5; margin: 0; padding: 10px; color: #333; font-size: 14px; }
+        .container { max-width: 800px; margin: auto; background: white; padding: 15px; border-radius: 20px; box-shadow: 0 10px 30px rgba(0,0,0,0.1); min-height: 90vh; }
+        
+        .top-nav { display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; }
+        .adm-btn { background: var(--admin); color: white; border: none; padding: 8px 18px; border-radius: 12px; font-weight: bold; cursor: pointer; }
+        
+        .header-bar { background: var(--primary); color: white; padding: 15px; border-radius: 18px; text-align: center; margin-bottom: 15px; }
+        #live-clock { font-size: 1.4rem; font-weight: 600; color: var(--gold); display: block; }
+
+        .card { background: #fff; border: 1px solid #eee; padding: 12px; border-radius: 15px; margin-bottom: 12px; }
+        .btn-main { background: var(--accent); color: white; padding: 16px; width: 100%; font-size: 1.1rem; border-radius: 12px; border: none; font-weight: 600; cursor: pointer; }
+        input { width: 100%; padding: 12px; margin: 10px 0; border-radius: 10px; border: 1px solid #ddd; box-sizing: border-box; }
+        
+        /* Tableaux */
+        table { width: 100%; border-collapse: collapse; margin-top: 10px; background: white; border-radius: 10px; overflow: hidden; }
+        th { background: #f8f9fa; padding: 10px; text-align: left; font-size: 0.7rem; color: #666; text-transform: uppercase; }
+        td { padding: 10px; border-bottom: 1px solid #f1f1f1; font-size: 0.8rem; }
+
+        /* Styles Spécifiques Admin */
+        .badge { padding: 4px 8px; border-radius: 5px; font-weight: bold; display: inline-block; }
+        .bg-coif { background: #e8f5e9; color: #2e7d32; }
+        .bg-salon { background: #e3f2fd; color: #1565c0; }
+        .bg-dep { background: #ffebee; color: #c62828; }
+
+        #admin-modal, #detail-view, #pin-screen { display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: #f4f7f6; z-index: 200; padding: 15px; box-sizing: border-box; overflow-y: auto; }
+        .summary-box { background: var(--primary); color: white; padding: 15px; border-radius: 18px; text-align: center; margin-top: 10px; }
+        
+        .cat-group { display: flex; justify-content: space-between; margin-bottom: 10px; gap: 5px; }
+        .btn-cat { flex: 1; padding: 8px; border-radius: 10px; border: 1px solid var(--primary); background: white; }
+        .active-cat { background: var(--primary); color: white; }
+        
+        .btn-icon { background: none; border: none; cursor: pointer; font-size: 1.1rem; }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <div class="top-nav">
+        <div style="font-weight: 600; color: var(--primary);">💈 KIFENDE <span style="color:var(--accent)">PRO</span></div>
+        <button class="adm-btn" onclick="ouvrirAdmin()">ADM</button>
+    </div>
+
+    <div class="header-bar">
+        <span id="live-clock">00:00:00</span>
+    </div>
+
+    <div id="auth-screen" style="text-align:center;">
+        <video id="video" autoplay playsinline style="width:100%; max-width:240px; border-radius:20px; background:#000; border: 3px solid var(--primary); transform: scaleX(-1);"></video>
+        <input type="text" id="in-coiffeur" placeholder="Nom du coiffeur">
+        <button onclick="allerAuPin()" class="btn-main">S'IDENTIFIER</button>
+    </div>
+
+    <div id="pin-screen">
+        <div style="text-align: center; margin-top: 40px;">
+            <h2 style="color:var(--primary)">Validation PIN</h2>
+            <input type="password" id="input-pin-travail" placeholder="•••••••" style="text-align: center; font-size: 2.5rem; border:none; border-bottom: 2px solid var(--primary); width: 80%;" inputmode="numeric">
+            <button onclick="validerCodeTravail()" class="btn-main" style="margin-top:30px;">OUVRIR LA SESSION</button>
+        </div>
+    </div>
+
+    <div id="work-screen" style="display:none;">
+        <div style="display:flex; align-items:center; gap:10px; margin-bottom:10px;">
+            <img id="img-mini" style="width:60px; height:60px; border-radius:50%; object-fit:cover; border:2px solid var(--accent);">
+            <div>
+                <h3 id="nom-titre" style="margin:0;"></h3>
+                <small id="label-photo-date" style="color:var(--danger); font-weight:bold;"></small>
+            </div>
+        </div>
+        
+        <div class="card">
+            <div class="cat-group">
+                <button id="btn-ad" class="btn-cat active-cat" onclick="changerCat('ADULTE')">ADULTE</button>
+                <button id="btn-en" class="btn-cat" onclick="changerCat('ENFANT')">ENFANT</button>
+            </div>
+            <div id="prices-btns" style="display:grid; grid-template-columns:repeat(4,1fr); gap:8px; margin-bottom:15px;"></div>
+            
+            <div style="max-height: 200px; overflow-y: auto;">
+                <table>
+                    <thead><tr><th>Heure</th><th>Prix</th><th>Modifier</th></tr></thead>
+                    <tbody id="body-presta"></tbody>
+                </table>
+            </div>
+        </div>
+
+        <div class="card">
+            <div style="display:flex; gap:5px;">
+                <input type="text" id="m-dep" placeholder="Motif" style="margin:0; flex:2;">
+                <input type="number" id="v-dep" placeholder="FC" style="margin:0; flex:1;">
+            </div>
+            <button onclick="addDepense()" style="width:100%; margin-top:8px; background:var(--danger); color:white; border:none; padding:12px; border-radius:10px;">+ ENREGISTRER DÉPENSE</button>
+        </div>
+
+        <div class="summary-box">
+            <div style="display:flex; justify-content: space-around; font-size: 0.8rem; opacity: 0.9;">
+                <span>Total Brut: <b id="ui-brut">0</b></span>
+                <span>Ma Part (40%): <b id="ui-coif">0</b></span>
+            </div>
+            <hr style="opacity:0.2; margin:10px 0;">
+            <small>NET SALON À REMETTRE (60% - Dép.)</small><br>
+            <b id="ui-net" style="font-size:1.8rem; color:var(--gold)">0 FC</b>
+        </div>
+        
+        <button onclick="location.reload()" class="btn-main" style="margin-top:15px; background:var(--primary);">CLÔTURER ET QUITTER</button>
+    </div>
+
+    <div id="admin-modal">
+        <div style="display:flex; justify-content:space-between; align-items:center;">
+            <h2 style="color:var(--admin); margin:0;">Dashboard Admin</h2>
+            <button onclick="document.getElementById('admin-modal').style.display='none'" style="border:none; background:none; font-size:1.5rem;">✕</button>
+        </div>
+        
+        <div style="overflow-x:auto; margin-top:15px;">
+            <table style="min-width: 500px;">
+                <thead>
+                    <tr>
+                        <th>Coiffeur</th>
+                        <th>Brut</th>
+                        <th>Coif.(40%)</th>
+                        <th>Dépenses</th>
+                        <th>Salon(60%)</th>
+                        <th>Action</th>
+                    </tr>
+                </thead>
+                <tbody id="admin-list"></tbody>
+            </table>
+        </div>
+
+        <div id="admin-total-box" class="summary-box"></div>
+        
+        <div class="card" style="margin-top:20px;">
+            <h4>⚙️ Paramètres Sécurité</h4>
+            <input type="text" id="new-pin-work" placeholder="Nouveau PIN Travail">
+            <button onclick="saveConfig('work_pin', 'new-pin-work')" style="background:var(--admin); color:white; border:none; padding:10px; width:100%; border-radius:10px;">Changer PIN Travail</button>
+        </div>
+    </div>
+
+    <div id="detail-view">
+        <button onclick="document.getElementById('detail-view').style.display='none'" class="btn-main" style="background:var(--primary); margin-bottom:15px;">← RETOUR</button>
+        <div id="detail-content"></div>
+    </div>
+</div>
+
+<script>
+    const firebaseConfig = {
+        apiKey: "AIzaSyAcDMOoE7oibg6GHtBISBHrVCvsXrimLsQ",
+        authDomain: "kifendecoif.firebaseapp.com",
+        databaseURL: "https://kifendecoif-default-rtdb.europe-west1.firebasedatabase.app",
+        projectId: "kifendecoif",
+        storageBucket: "kifendecoif.firebasestorage.app",
+        appId: "1:300656594520:web:55ceb6012e5156edeac42d"
+    };
+    firebase.initializeApp(firebaseConfig);
+    const db = firebase.database();
+
+    let session = { id:"", nom:"", presta:[], deps:[], photo:"", datePhoto:"" };
+    let cat = "ADULTE";
+    let PIN_TRAVAIL = "1234567";
+    let PIN_ADMIN = "1993";
+
+    db.ref('settings/work_pin').on('value', s => { if(s.val()) PIN_TRAVAIL = s.val(); });
+
+    const v = document.getElementById('video');
+    navigator.mediaDevices.getUserMedia({video:true}).then(s=>v.srcObject=s);
+    setInterval(()=>document.getElementById('live-clock').innerText=new Date().toLocaleTimeString(), 1000);
+
+    function allerAuPin() {
+        if(!document.getElementById('in-coiffeur').value) return alert("Nom requis");
+        document.getElementById('pin-screen').style.display='block';
+    }
+
+    function validerCodeTravail() {
+        if(document.getElementById('input-pin-travail').value === PIN_TRAVAIL) {
+            const now = new Date();
+            session.nom = document.getElementById('in-coiffeur').value;
+            session.id = Date.now() + "_" + session.nom.replace(/\s/g, '');
+            session.datePhoto = now.toLocaleDateString() + " " + now.toLocaleTimeString();
+            
+            const canvas = document.createElement('canvas');
+            canvas.width = 120; canvas.height = 120;
+            canvas.getContext('2d').drawImage(v, 0, 0, 120, 120);
+            session.photo = canvas.toDataURL('image/jpeg', 0.6);
+
+            document.getElementById('pin-screen').style.display='none';
+            document.getElementById('auth-screen').style.display='none';
+            document.getElementById('work-screen').style.display='block';
+            document.getElementById('nom-titre').innerText = session.nom;
+            document.getElementById('img-mini').src = session.photo;
+            document.getElementById('label-photo-date').innerText = "📸 " + session.datePhoto;
+            renderPrices();
+            maj();
+        } else alert("Code PIN incorrect");
+    }
+
+    function changerCat(c) {
+        cat = c;
+        document.getElementById('btn-ad').className = (c === 'ADULTE') ? 'btn-cat active-cat' : 'btn-cat';
+        document.getElementById('btn-en').className = (c === 'ENFANT') ? 'btn-cat active-cat' : 'btn-cat';
+    }
+
+    function renderPrices() {
+        const prices = [1000, 1500, 2000, 2500, 3000, 4000, 5000, 10000];
+        document.getElementById('prices-btns').innerHTML = prices.map(p => 
+            `<button onclick="addS(${p})" style="padding:10px; border-radius:10px; border:1px solid #ddd; background:#fff; font-weight:bold;">${p}</button>`
+        ).join('');
+    }
+
+    function addS(p) {
+        session.presta.push({c:cat, p:p, h:new Date().toLocaleTimeString([], {hour:'2-digit', minute:'2-digit'})});
+        maj();
+    }
+
+    function editPresta(idx) {
+        const newPrix = prompt("Nouveau prix :", session.presta[idx].p);
+        if(newPrix && !isNaN(newPrix)) {
+            session.presta[idx].p = parseInt(newPrix);
+            maj();
+        }
+    }
+
+    function addDepense() {
+        const m = document.getElementById('m-dep').value, v = parseInt(document.getElementById('v-dep').value);
+        if(m && v) { 
+            session.deps.push({m:m, v:v}); 
+            maj(); 
+            document.getElementById('m-dep').value=""; 
+            document.getElementById('v-dep').value=""; 
+        }
+    }
+
+    function maj() {
+        const brut = session.presta.reduce((s,i)=>s+i.p,0);
+        const dep = session.deps.reduce((s,i)=>s+i.v,0);
+        const coif = Math.floor(brut * 0.4);
+        const net = Math.floor(brut * 0.6 - dep);
+
+        document.getElementById('ui-brut').innerText = brut.toLocaleString() + " FC";
+        document.getElementById('ui-coif').innerText = coif.toLocaleString() + " FC";
+        document.getElementById('ui-net').innerText = (net < 0 ? 0 : net).toLocaleString() + " FC";
+        
+        document.getElementById('body-presta').innerHTML = session.presta.map((i, idx) => 
+            `<tr><td>${i.h}</td><td><b>${i.p}</b></td><td><button onclick="editPresta(${idx})" class="btn-icon">✏️</button></td></tr>`
+        ).join('');
+        sync();
+    }
+
+    function sync() {
+        const dk = new Date().toISOString().split('T')[0];
+        db.ref(`rapports/${dk}/${session.id}`).update({
+            nom: session.nom, timestamp: session.datePhoto, photo: session.photo,
+            brut: session.presta.reduce((s,i)=>s+i.p,0),
+            dep: session.deps.reduce((s,i)=>s+i.v,0),
+            presta: session.presta, deps: session.deps
+        });
+    }
+
+    function saveConfig(path, inputId) {
+        const val = document.getElementById(inputId).value;
+        if(val) db.ref('settings/'+path).set(val).then(()=>alert("Code modifié !"));
+    }
+
+    function ouvrirAdmin() {
+        if(prompt("Code Admin?") === PIN_ADMIN) {
+            document.getElementById('admin-modal').style.display='block';
+            const dk = new Date().toISOString().split('T')[0];
+            db.ref('rapports/'+dk).on('value', snap => {
+                let h = "", totSalon = 0;
+                snap.forEach(r => {
+                    const d = r.val();
+                    const coif = Math.floor(d.brut * 0.4);
+                    const net = Math.floor(d.brut * 0.6 - d.dep);
+                    const netS = net < 0 ? 0 : net;
+                    totSalon += netS;
+                    h += `<tr>
+                        <td onclick="voirDetails('${r.key}')" style="color:var(--primary); font-weight:bold; text-decoration:underline;">${d.nom}</td>
+                        <td>${d.brut}</td>
+                        <td class="badge bg-coif">${coif}</td>
+                        <td class="badge bg-dep">${d.dep}</td>
+                        <td class="badge bg-salon">${netS}</td>
+                        <td><button onclick="supR('${r.key}')" class="btn-icon">🗑️</button></td>
+                    </tr>`;
+                });
+                document.getElementById('admin-list').innerHTML = h || "<tr><td colspan='6' style='text-align:center'>Aucun rapport</td></tr>";
+                document.getElementById('admin-total-box').innerHTML = `CAISSE SALON TOTALE : <br><span style="font-size:1.8rem; color:var(--gold);">${totSalon.toLocaleString()} FC</span>`;
+            });
+        }
+    }
+
+    function voirDetails(id) {
+        const dk = new Date().toISOString().split('T')[0];
+        db.ref(`rapports/${dk}/${id}`).once('value', snap => {
+            const d = snap.val();
+            let h = `
+                <div id="pdf-export" style="text-align:center;">
+                    <img src="${d.photo}" style="width:100px; height:100px; border-radius:50%; border:3px solid var(--primary);">
+                    <h3>${d.nom}</h3>
+                    <p style="font-size:0.8rem; color:red;">${d.timestamp}</p>
+                    <hr>
+                    <table><tr><th>Type</th><th>Montant</th></tr>
+                    ${(d.presta||[]).map(p=>`<tr><td>${p.c}</td><td>${p.p} FC</td></tr>`).join('')}
+                    </table>
+                    <div class="summary-box">
+                        Dépenses : ${d.dep} FC<br>
+                        <b>NET SALON : ${Math.floor(d.brut*0.6-d.dep).toLocaleString()} FC</b>
+                    </div>
+                </div>
+                <button onclick="dlR('${d.nom}')" class="btn-main" style="margin-top:10px;">GÉNÉRER PDF</button>`;
+            document.getElementById('detail-content').innerHTML = h;
+            document.getElementById('detail-view').style.display='block';
+        });
+    }
+
+    function dlR(n){ html2pdf().from(document.getElementById('pdf-export')).save('Rapport_'+n+'.pdf'); }
+    function supR(id){ if(confirm("Supprimer ce coiffeur ?")){ db.ref(`rapports/${new Date().toISOString().split('T')[0]}/${id}`).remove(); }}
+</script>
+</body>
+</html>
